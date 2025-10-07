@@ -79,6 +79,25 @@ double calcCpuUsage(const CpuStat *prev, const CpuStat *curr) {
     return (100.0 * (totalDiff - idleDiff)) / totalDiff;
 }
 
+void getUptime(char *buf, size_t size) {
+    double uptime_seconds = 0.0;
+    FILE *fp = fopen("/proc/uptime", "r");
+    if (fp) {
+        fscanf(fp, "%lf", &uptime_seconds);
+        fclose(fp);
+    }
+
+    int days = (int)(uptime_seconds / 86400);
+    int hours = ((int)uptime_seconds % 86400) / 3600;
+    int minutes = ((int)uptime_seconds % 3600) / 60;
+    int seconds = (int)uptime_seconds % 60;
+
+    if (days > 0)
+        snprintf(buf, size, "%dd %02dh %02dm %02ds", days, hours, minutes, seconds);
+    else
+        snprintf(buf, size, "%02dh %02dm %02ds", hours, minutes, seconds);
+}
+
 // Read CPU core temperatures
 void readCoreTemps() {
     DIR *dir = opendir(HWMON_PATH);
@@ -146,13 +165,17 @@ int main() {
 
     while (1) {
         char c = getchar();
-        if (c == 'q' || c == 'Q') break;  // Exit on 'q'
+        if (c == 'q' || c == 'Q') break;
 
         coresDetected = readCpuStats(curr);
         readCoreTemps();
 
+        char uptimeStr[64];
+        getUptime(uptimeStr, sizeof(uptimeStr));
+
         clearScreen();
         printf("=== CPU Core Monitor ===  (press 'q' to quit)\n\n");
+        printf("Uptime: %s\n\n", uptimeStr);
 
         for (int i = 0; i < coresDetected; i++) {
             double usage = calcCpuUsage(&prev[i], &curr[i]);
